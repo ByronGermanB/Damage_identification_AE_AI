@@ -25,16 +25,27 @@ META_OR_NON_FEATURE_COLS = {
 
 def get_candidate_features(
     df: pd.DataFrame,
+    include: Iterable[str] | None = None,
     exclude: Iterable[str] | None = None,
 ) -> list[str]:
-    """Return valid numeric feature columns excluding metadata/ID fields."""
+    """Return valid numeric feature columns matching `include` (or all numeric if None)."""
     blocked = set(META_OR_NON_FEATURE_COLS)
     if exclude:
         blocked.update(exclude)
 
-    cols = [
-        c for c in df.select_dtypes(include=[np.number]).columns if c not in blocked
-    ]
+    numeric_cols = set(df.select_dtypes(include=[np.number]).columns)
+
+    if include is not None:
+        # Preserve order while deduplicating and filtering out metadata/excluded/non-numeric columns
+        seen: set[str] = set()
+        cols: list[str] = []
+        for col in include:
+            if col in seen or col in blocked or col not in numeric_cols:
+                continue
+            seen.add(col)
+            cols.append(col)
+    else:
+        cols = [c for c in df.columns if c in numeric_cols and c not in blocked]
 
     # Keep only columns with non-zero variance
     return [c for c in cols if df[c].nunique(dropna=True) > 1]
