@@ -52,7 +52,7 @@ def get_fft_paths(
 
     return {
         "dataset_dir": dataset_dir,
-        "trial_dir": trial_results_dir,
+        "trial_results_dir": trial_results_dir,
         "trial_figures_dir": trial_figures_dir,
         "features_path": features_path,
         "force_data_path": force_data_path,

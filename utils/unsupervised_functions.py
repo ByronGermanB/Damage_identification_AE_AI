@@ -1,46 +1,46 @@
-"""
-Created on Mon Dec 11 10:54:49 2023
-
-@author: bbarmac
-"""
-# =============================================================================
-# Import necessary libraries
-# =============================================================================
-
-# Main libraries
 import os
 import string
+from pathlib import Path
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-
-# Library for silhouette plot
 from matplotlib.ticker import FixedFormatter, FixedLocator
-
-# Unsupervised algorithm libraries
+from mylib import (  # type: ignore
+    IMG_SIZE,
+    MARKER_LIST,
+    configure_plots,
+    get_active_palette,
+    img_size_inches,
+    resolve_save_target,
+    save_fig,
+)
 from sklearn.cluster import DBSCAN, KMeans
 from sklearn.manifold import TSNE
-
-# Metric libraries
 from sklearn.metrics import davies_bouldin_score, silhouette_samples, silhouette_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, StandardScaler
 
-# Set font to Times New Roman and size to 8
-matplotlib.rcParams["font.family"] = "serif"
-matplotlib.rcParams["font.serif"] = "Times New Roman"
-matplotlib.rcParams["font.size"] = 8
-matplotlib.rcParams["figure.dpi"] = 150
+from utils.feature_selection import get_candidate_features
 
+HITS_COLS = [
+    "test_id",
+    "trai",
+    "sub_trai",
+    "hit_id",
+    "label",
+    "time",
+    "amplitude",
+    "energy",
+    "time_norm",
+    "counts",
+]
 
-MARKER_LIST = ["o", "s", "^", "v", "D", "p"]  # Customize the markers as desired
 
 # =============================================================================
 # DBSCAN
 # =============================================================================
-
-
 def grid_search_dbscan(X, target_clusters, epsilon_values, min_samples_values):
     """
     Parameters
@@ -179,10 +179,11 @@ def kmeans_per_k(X, k, selected_features=None):
 
 def tsne(
     X: pd.DataFrame | np.ndarray,
-    figure_path: str = "t-SNE Visualization.pdf",
-    width: float = 90,
-    height: float = 60,
-    selected_features: list | None = None,
+    figure_path: str | Path = "t-SNE Visualization.pdf",
+    figsize: tuple[float, float] = IMG_SIZE,
+    title: str = "t-SNE Visualization",
+    show_title: bool = True,
+    selected_features: list[str] | None = None,
     save: bool = False,
     show: bool = False,
 ):
@@ -193,10 +194,6 @@ def tsne(
         Feature set for training.
     figure_path : str
         Directory to save the figure.
-    width : int or float, optional
-        Width of the figure in millimeters. The default is 90
-    height : int or float, optional
-        Height of the figure in millimeters. The default is 60
     selected_features : list, optional
         Names of the features to train the model. The default is None.
     save : boolean, optional
@@ -223,23 +220,96 @@ def tsne(
     tsne_df = pd.DataFrame(X_reduced, columns=[f"t-SNE_{i + 1}" for i in range(2)])
 
     # Create a scatter plot with Seaborn
-    figsize_inches = (width / 25.4, height / 25.4)
-    plt.figure(figsize=figsize_inches, tight_layout=True)
-    sns.scatterplot(x="t-SNE_1", y="t-SNE_2", data=tsne_df, palette="viridis")
-    plt.title("t-SNE Visualization")
-    plt.xlabel("t-SNE Dimension 1")
-    plt.ylabel("t-SNE Dimension 2")
-    plt.grid()
-    plt.gca().set_axisbelow(True)  # Set grid lines behind the data points
+    fig, ax = plt.subplots(figsize=img_size_inches(figsize))
+    sns.scatterplot(
+        data=tsne_df,
+        x="t-SNE_1",
+        y="t-SNE_2",
+        ax=ax,
+    )
+
+    if show_title and title:
+        ax.set_title(title)
+    ax.set_xlabel("t-SNE Dimension 1")
+    ax.set_ylabel("t-SNE Dimension 2")
+    ax.grid(True)
+    ax.set_axisbelow(True)
 
     # Save the image in figure_path
     if save:
-        fig_format = figure_path.name.split(".")[-1]
-        plt.savefig(figure_path, format=fig_format, bbox_inches="tight")
+        save_fig(fig, figure_path)
     if show:
         plt.show()
+    plt.close(fig)
 
     return X_reduced
+
+
+def train_test_set(
+    data: pd.DataFrame,
+    normalization: str | None = None,
+    columns_to_transform: list[str] | None = None,
+    features: list[str] | None = None,
+    split: bool = True,
+    test_size: float = 0.2,
+):
+    if features:
+        missing = [c for c in features if c not in data.columns]
+        if missing:
+            raise KeyError(f"Requested features not found in DataFrame: {missing}")
+
+    feature_cols = get_candidate_features(data, include=features)
+    # Guard against accidentally passing metadata/non-feature columns in `features`
+    # feature_cols = [c for c in feature_cols if c not in META_OR_NON_FEATURE_COLS]
+    if not feature_cols:
+        raise ValueError("No valid numeric non-constant feature columns found.")
+
+    X = data[feature_cols].copy()
+    y = (
+        data["label"].copy()
+        if "label" in data.columns
+        else pd.Series(0, index=data.index, name="label")
+    )
+    X_original = X.copy()
+
+    target_cols = (
+        list(X.columns)
+        if columns_to_transform is None
+        else [c for c in columns_to_transform if c in X.columns]
+    )
+
+    if normalization in {"log", "log-std"} and target_cols:
+        for col in target_cols:
+            if (pd.to_numeric(X[col], errors="coerce") <= 0).any():
+                raise ValueError(
+                    f"Cannot apply np.log to non-positive values in column '{col}'."
+                )
+        log_transformer = FunctionTransformer(np.log)
+        X[target_cols] = log_transformer.transform(X[target_cols])
+
+    if normalization == "std" and target_cols:
+        X[target_cols] = StandardScaler().fit_transform(X[target_cols])
+    elif normalization == "min_max" and target_cols:
+        X[target_cols] = MinMaxScaler().fit_transform(X[target_cols])
+    elif normalization == "log-std":
+        scaled = StandardScaler().fit_transform(X)
+        X = pd.DataFrame(scaled, columns=X.columns, index=X.index)
+
+    if split:
+        stratify_target = y if y.nunique(dropna=True) > 1 else None
+        return train_test_split(
+            X,
+            y,
+            test_size=test_size,
+            stratify=stratify_target,
+            random_state=0,
+            shuffle=True,
+        )
+
+    available_hits_cols = [c for c in HITS_COLS if c in data.columns]
+    hits = data[available_hits_cols].copy()
+    hits["Count"] = 1
+    return X_original, X, y, hits
 
 
 def plot_kmeans_per_k(
