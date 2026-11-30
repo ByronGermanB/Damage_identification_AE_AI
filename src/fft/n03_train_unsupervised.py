@@ -73,7 +73,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
     else:
         data = pd.read_csv(paths["features_path"])
-        data = data.head(100)
         normalization_cfg = train_cfg.get("norrmalization", {})
 
         requested_features = train_cfg.get("features")
