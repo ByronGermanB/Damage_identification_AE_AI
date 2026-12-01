@@ -220,11 +220,16 @@ def prepare_cluster_plot_data(
     anomalies = data[data["Labels"] == noise_label]
 
     cluster_order = list(pd.unique(valid_points["Labels"]))
-    palette = get_active_palette(len(cluster_order))
-    markers = {
-        lbl: marker_list[idx % len(marker_list)]
-        for idx, lbl in enumerate(cluster_order)
-    }
+    if len(cluster_order) == 1:
+        label = cluster_order[0]
+        palette = [get_active_palette(label + 1)[-1]]  # Use last color for single cluster
+        markers = {label: marker_list[label]}      
+    else:
+        palette = get_active_palette(len(cluster_order))
+        markers = {
+            lbl: marker_list[idx % len(marker_list)]
+            for idx, lbl in enumerate(cluster_order)
+        }
 
     return ClusterPlotData(
         data=data,

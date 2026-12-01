@@ -81,7 +81,9 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                     )
 
     # 2. Cumulative hits vs Stress per test_id
-    if enabled_plots.get("hits_vs_stress", False):
+    if enabled_plots.get("hits_vs_stress", False) or enabled_plots.get(
+        "hits_vs_stress_per_label", False
+    ):
         with timer.section("Hits vs Stress"):
             if force is None or force.empty:
                 print(
@@ -97,7 +99,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                     if plot_cfg.get("use_limit_finder", False)
                     else None
                 )
-
                 for test_id in test_ids:
                     sub_dir = (
                         stress_base_dir / str(test_id)
@@ -108,17 +109,18 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                     figure_path = (
                         sub_dir / f"hits_vs_stress_test_{test_id}.{img_format}"
                     )
-
-                    plot_stress_hits(
-                        data=data,
-                        force=force,
-                        test_id=test_id,
-                        limits=limits,
-                        use_log_scale=use_log_scale,
-                        figure_path=figure_path,
-                        show=show_plots,
-                        save=save_plots,
-                    )
+                    
+                    if enabled_plots.get("hits_vs_stress", False):
+                        plot_stress_hits(
+                            data=data,
+                            force=force,
+                            test_id=test_id,
+                            limits=limits,
+                            use_log_scale=use_log_scale,
+                            figure_path=figure_path,
+                            show=show_plots,
+                            save=save_plots,
+                        )
 
                     # 3. Cumulative hits vs Stress broken down per cluster label
                     if enabled_plots.get("hits_vs_stress_per_label", False):

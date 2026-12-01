@@ -158,7 +158,7 @@ def plot_stress_hits(
         primary_color = (
             plot_data.palette[0] if plot_data.palette else get_active_palette(1)[0]
         )
-
+        
     else:
         plot_data = None
         y = "cumulative_hits"
