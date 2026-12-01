@@ -68,7 +68,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
     data_path = train_cfg.get("reuse_saved_data_path")
     if data_path is not None:
         DATA_PATH = resolve_path(data_path)
-        X_original, X_reduced, X, y , hits = load(DATA_PATH).values()
+        X_original, X_reduced, X, y, hits = load(DATA_PATH).values()
         print(f'[INFO] Loaded preprocessed data from: "{data_path}"')
 
     else:
@@ -107,7 +107,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
         else:
             X_reduced = X
 
-    if train_cfg.get("save_data", False):
         data_saving_path = paths["dataset_dir"] / "preprocessed_data.joblib"
 
         dump(
