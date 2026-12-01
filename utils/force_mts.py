@@ -17,12 +17,13 @@ import pandas as pd
 import seaborn as sns
 from mylib import (  # type: ignore
     IMG_SIZE,
-    MARKER_LIST,
     get_active_palette,
     img_size_inches,
     resolve_save_target,
     save_fig,
 )
+
+from utils.unsupervised_functions import prepare_cluster_plot_data
 
 
 def force_data(
@@ -105,29 +106,35 @@ def force_data(
     return pd.concat(forces_list, ignore_index=True)
 
 
-def plot_stress_hits_cluster(
-    data,
-    force,
-    test_id,
-    figure_path="Stress and Cumulative hits vs Time - Clustering.pdf",
-    plot_type="scatter",
-    x="time",
-    y="Cumulative_Label",
-    x_label="Time [s]",
-    y_label="Cumulative hits",
-    y_label_right="Stress [MPa]",
-    use_log_scale=False,
-    subtitle=None,
-    limits=None,
+def plot_stress_hits(
+    data: pd.DataFrame,
+    force: pd.DataFrame | None,
+    test_id: str,
+    figure_path: str | Path | None = "Stress and Cumulative hits vs Time.pdf",
+    *,
+    by_label: bool = True,
+    plot_type: str = "line",
+    x: str = "time",
+    title: str | None = None,
+    subtitle: str | None = None,
+    show_title: bool = True,
+    x_label: str = "Time [s]",
+    y_label: str = "Cumulative hits",
+    y_label_right: str = "Stress [MPa]",
+    use_log_scale: bool = False,
+    limits: tuple[float | None, float | None, float | None]
+    | list[float | None]
+    | None = None,
     figsize: tuple[float, float] = IMG_SIZE,
-    ax=None,
-    i=1,
-    n_col=1,
-    save=False,
-    show=True,
-):
+    ax: plt.Axes | None = None,
+    i: int = 1,
+    n_col: int = 1,
+    save: bool = False,
+    show: bool = False,
+) -> plt.Axes:
     """
-    Plot and optionally save cumulative hits per cluster and stress vs time.
+    Unified plot for cumulative AE hits and mechanical stress vs. time for a given `test_id`,
+    supporting both clustered (`by_label=True`) and unclustered (`by_label=False`) modes.
     `figsize` is specified in millimeters `(width, height)`.
     """
     if limits is None:
@@ -139,64 +146,106 @@ def plot_stress_hits_cluster(
     condition_force = force["test_id"] == test_id
 
     filtered_hits = data.loc[condition].copy()
-    filtered_hits["Cumulative_Label"] = filtered_hits.groupby("label")[
-        "Count"
-    ].cumsum()
     filtered_force = force[condition_force]
 
-    num_labels = filtered_hits["label"].nunique()
-    markers = [MARKER_LIST[idx % len(MARKER_LIST)] for idx in range(num_labels)]
-    palette = get_active_palette(num_labels)
+    use_cluster_mode = by_label and ("label" in filtered_hits.columns)
+    if use_cluster_mode:
+        labels_series = filtered_hits["label"]
+        plot_data = prepare_cluster_plot_data(filtered_hits, labels_series)
+        y = "cumulative_label"
+        valid_points = plot_data.valid_points
+        anomalies = plot_data.anomalies
+        primary_color = (
+            plot_data.palette[0] if plot_data.palette else get_active_palette(1)[0]
+        )
+
+    else:
+        plot_data = None
+        y = "cumulative_hits"
+        valid_points = filtered_hits
+        anomalies = filtered_hits.iloc[0:0]
+        primary_color = get_active_palette(1)[0]
 
     own_fig = ax is None
     if own_fig:
         fig, ax = plt.subplots(figsize=img_size_inches(figsize))
-        ax.set_title(f"Stress and Cumulative hits vs Time - {test_id}")
+        if show_title:
+            default_title = (
+                f"Stress and Cumulative hits vs Time - Clustering - {test_id}"
+                if use_cluster_mode
+                else f"Stress and Cumulative hits vs Time - {test_id}"
+            )
+            ax.set_title(default_title if title is None else title)
         ax.set_xlabel(x_label)
     else:
         fig = ax.get_figure()
         ax.set_xlabel(x_label + "\n(" + string.ascii_lowercase[i - 1] + ")")
-        ax.set_title(subtitle if subtitle is not None else test_id)
+        if show_title:
+            ax.set_title(subtitle if subtitle is not None else test_id)
 
-    if plot_type == "scatter":
-        sns.scatterplot(
-            x=x,
-            y=y,
-            hue="label",
-            style="label",
-            data=filtered_hits,
-            markers=markers,
-            palette=palette,
-            linewidth=0.2,
-            s=20,
-            ax=ax,
+    if not valid_points.empty:
+        plot_kwargs = (
+            {
+                "hue": "label",
+                "style": "label",
+                "hue_order": plot_data.cluster_order,
+                "style_order": plot_data.cluster_order,
+                "palette": plot_data.palette,
+                "markers": plot_data.markers,
+            }
+            if use_cluster_mode and plot_data is not None
+            else {"color": primary_color, "label": "hits"}
         )
-        if use_log_scale:
-            ax.set_yscale("log")
-    elif plot_type == "line":
-        sns.lineplot(
-            x=x,
-            y=y,
-            hue="label",
-            style="label",
-            data=filtered_hits,
-            palette=palette,
-            linewidth=2,
-            ax=ax,
+
+        if plot_type == "line":
+            sns.lineplot(
+                data=valid_points,
+                x=x,
+                y=y,
+                linewidth=2,
+                ax=ax,
+                **plot_kwargs,
+            )
+        else:
+            sns.scatterplot(
+                data=valid_points,
+                x=x,
+                y=y,
+                linewidth=0.2,
+                s=20,
+                ax=ax,
+                **plot_kwargs,
+            )
+
+    if not anomalies.empty:
+        ax.scatter(
+            anomalies[x],
+            anomalies[y],
+            color="r",
+            marker="x",
+            linewidths=1.5,
+            label="-1 (Noise)",
+            zorder=5,
         )
+
+    if use_log_scale:
+        ax.set_yscale("log")
 
     if time_limit is not None:
-        ax.set_xlim(left=0, right=time_limit * 1.05)
+        ax.set_xlim(left=0, right=float(time_limit) * 1.05)
 
-    if (i - 1) % n_col == 0:
+    if (i - 1) % max(n_col, 1) == 0:
         ax.set_ylabel(y_label)
     else:
         ax.set_ylabel("")
 
-    if hits_limit is None:
-        ax.set_ylim(bottom=0, top=max(filtered_hits[y]) * 1.1)
-    else:
-        ax.set_ylim(bottom=0, top=hits_limit * 1.1)
+    if not use_log_scale:
+        if hits_limit is not None:
+            ax.set_ylim(bottom=0, top=float(hits_limit) * 1.1)
+        elif not filtered_hits.empty and y in filtered_hits.columns:
+            max_y = float(filtered_hits[y].max())
+            if max_y > 0:
+                ax.set_ylim(bottom=0, top=max_y * 1.1)
 
     ax2 = ax.twinx()
     sns.lineplot(
@@ -209,173 +258,41 @@ def plot_stress_hits_cluster(
         label="Stress",
     )
 
-    if stress_limit is None:
-        ax2.set_ylim(bottom=0, top=max(filtered_force["Stress [MPa]"]) * 1.1)
+    if stress_limit is not None:
+        ax2.set_ylim(bottom=0, top=float(stress_limit) * 1.1)
     else:
-        ax2.set_ylim(bottom=0, top=stress_limit * 1.1)
+        max_stress = float(filtered_force["Stress [MPa]"].max())
+        if max_stress > 0:
+            ax2.set_ylim(bottom=0, top=max_stress * 1.1)
 
-    if i % n_col == 0:
+    if i % max(n_col, 1) == 0:
         ax2.set_ylabel(y_label_right)
     else:
         ax2.set_ylabel("")
 
     handles, legends = [], []
-    for ax_temp in [ax, ax2]:
-        for handle, label in zip(*ax_temp.get_legend_handles_labels()):
+    for ax_temp in (ax, ax2):
+        for handle, leg_label in zip(*ax_temp.get_legend_handles_labels()):
             handles.append(handle)
-            legends.append(label)
+            legends.append(leg_label)
 
-    if i == 1:
+    if i == 1 and handles:
         ax2.legend(handles, legends, loc="upper left")
-        if ax.get_legend() is not None:
-            ax.get_legend().remove()
-    else:
-        if ax.get_legend() is not None:
-            ax.get_legend().remove()
-        if ax2.get_legend() is not None:
-            ax2.get_legend().remove()
+    elif ax2.get_legend() is not None:
+        ax2.get_legend().remove()
+
+    if ax.get_legend() is not None:
+        ax.get_legend().remove()
 
     ax.grid(True, linestyle="-", alpha=0.7)
     ax.set_axisbelow(True)
 
     if save:
         save_fig(fig, figure_path)
-
     if show:
         plt.show()
     if own_fig:
         plt.close(fig)
-
-    return ax
-
-
-def plot_stress_hits(
-    hits,
-    force,
-    test_id,
-    figure_path=None,
-    plot_type="scatter",
-    title="Stress and Cumulative hits vs Time",
-    x="time",
-    y="Cumulative_Label",
-    x_label="Time [s]",
-    y_label="Cumulative hits",
-    y_label_right="Stress [MPa]",
-    subtitle=None,
-    limits=None,
-    figsize: tuple[float, float] = IMG_SIZE,
-    ax=None,
-    i=1,
-    n_col=1,
-    n_row=1,
-    save=False,
-):
-    """
-    Plot and optionally save cumulative hits and stress vs time.
-    `figsize` is specified in millimeters `(width, height)`.
-    """
-    if limits is None:
-        time_limit, hits_limit, stress_limit = [None, None, None]
-    else:
-        time_limit, hits_limit, stress_limit = limits
-
-    condition = hits["test_id"] == test_id
-    condition_force = force["test_id"] == test_id
-
-    filtered_hits = hits.loc[condition].copy()
-    filtered_hits["Cumulative_Label"] = filtered_hits["Count"].cumsum()
-    filtered_force = force[condition_force]
-
-    primary_color = get_active_palette(1)[0]
-
-    own_fig = ax is None
-    if own_fig:
-        fig, ax = plt.subplots(figsize=img_size_inches(figsize))
-        ax.set_title(f"Stress and Cumulative hits vs Time - {test_id}")
-        ax.set_xlabel(x_label)
-    else:
-        fig = ax.get_figure()
-        ax.set_xlabel(x_label + "\n(" + string.ascii_lowercase[i - 1] + ")")
-        ax.set_title(subtitle if subtitle is not None else test_id)
-
-    if plot_type == "scatter":
-        sns.scatterplot(
-            x=x,
-            y=y,
-            data=filtered_hits,
-            color=primary_color,
-            label="hits",
-            linewidth=0.2,
-            s=20,
-            ax=ax,
-        )
-    elif plot_type == "line":
-        sns.lineplot(
-            x=x,
-            y=y,
-            label="hits",
-            data=filtered_hits,
-            color=primary_color,
-            linewidth=2,
-            ax=ax,
-        )
-
-    if time_limit is not None:
-        ax.set_xlim(left=0, right=time_limit * 1.05)
-
-    if (i - 1) % n_col == 0:
-        ax.set_ylabel(y_label)
-    else:
-        ax.set_ylabel("")
-
-    if hits_limit is None:
-        ax.set_ylim(bottom=0, top=max(filtered_hits[y]) * 1.1)
-    else:
-        ax.set_ylim(bottom=0, top=hits_limit * 1.1)
-
-    ax2 = ax.twinx()
-    sns.lineplot(
-        x="Time [s]",
-        y="Stress [MPa]",
-        data=filtered_force,
-        ax=ax2,
-        linewidth=1,
-        color="black",
-        label="Stress",
-    )
-
-    if stress_limit is None:
-        ax2.set_ylim(bottom=0, top=max(filtered_force["Stress [MPa]"]) * 1.1)
-    else:
-        ax2.set_ylim(bottom=0, top=stress_limit * 1.1)
-
-    if i % n_col == 0:
-        ax2.set_ylabel(y_label_right)
-    else:
-        ax2.set_ylabel("")
-
-    handles, legends = [], []
-    for ax_temp in [ax, ax2]:
-        for handle, label in zip(*ax_temp.get_legend_handles_labels()):
-            handles.append(handle)
-            legends.append(label)
-
-    if i == 1:
-        ax2.legend(handles, legends, loc="upper left")
-        if ax.get_legend() is not None:
-            ax.get_legend().remove()
-    else:
-        if ax.get_legend() is not None:
-            ax.get_legend().remove()
-        if ax2.get_legend() is not None:
-            ax2.get_legend().remove()
-
-    ax.grid(True, linestyle="-", alpha=0.7)
-    ax.set_axisbelow(True)
-
-    if save:
-        default_name = f"{title} - {test_id}.pdf" if own_fig else f"{title}.pdf"
-        save_fig(fig, resolve_save_target(figure_path, default_name))
 
     return ax
 
@@ -486,7 +403,7 @@ def plot_feature_histogram(
     return ax
 
 
-def limit_finder(data, force, test_ids=None):
+def limit_finder(data, force, test_ids=None, by_label=True):
     """
     Compute upper axis limits [time_limit, hits_limit, stress_limit] across labeled tests.
     """
@@ -496,43 +413,13 @@ def limit_finder(data, force, test_ids=None):
     condition_force = force["test_id"].isin(test_ids)
 
     filtered_hits = data.loc[condition].copy()
-    filtered_hits["Cumulative_Label"] = None
-
-    for test_id in test_ids:
-        single_condition = filtered_hits["test_id"] == test_id
-        filtered_hits.loc[single_condition, "Cumulative_Label"] = (
-            filtered_hits[single_condition].groupby("label")["Count"].cumsum()
-        )
-
     filtered_force = force[condition_force]
 
     max_value_time = filtered_hits["time"].max()
-    max_value_hits = filtered_hits["Cumulative_Label"].max()
-    max_value_stress = filtered_force["Stress [MPa]"].max()
-
-    return [max_value_time, max_value_hits, max_value_stress]
-
-
-def limit_finder_no_label(hits, force, test_ids):
-    """
-    Compute upper axis limits [time_limit, hits_limit, stress_limit] across unlabeled tests.
-    """
-    condition = hits["test_id"].isin(test_ids)
-    condition_force = force["test_id"].isin(test_ids)
-
-    filtered_hits = hits.loc[condition].copy()
-    filtered_hits["Cumulative_Label"] = None
-
-    for test_id in test_ids:
-        single_condition = filtered_hits["test_id"] == test_id
-        filtered_hits.loc[single_condition, "Cumulative_Label"] = filtered_hits[
-            single_condition
-        ]["Count"].cumsum()
-
-    filtered_force = force[condition_force]
-
-    max_value_time = filtered_hits["time"].max()
-    max_value_hits = filtered_hits["Cumulative_Label"].max()
+    if by_label:
+        max_value_hits = filtered_hits["cumulative_label"].max()
+    else:
+        max_value_hits = filtered_hits["cumulative_hit_count"].max()
     max_value_stress = filtered_force["Stress [MPa]"].max()
 
     return [max_value_time, max_value_hits, max_value_stress]
