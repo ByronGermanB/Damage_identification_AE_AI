@@ -29,7 +29,7 @@ HITS_COLS = [
     "trai",
     "sub_trai",
     "hit_id",
-    "hit_count",
+    "cumulative_hit_count",
     "label",
     "time",
     "amplitude",

@@ -79,6 +79,8 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
         data = pd.read_csv(data_path)
         data["label"] = selected_model.labels_
+        data["cumulative_label"] = data.groupby("label").cumcount() + 1
+        
         labeled_csv_path = models_dir / "data_labeled.csv"
         data.to_csv(labeled_csv_path, index=False)
         print(f'[INFO] Labeled dataset saved to: "{labeled_csv_path}"')
