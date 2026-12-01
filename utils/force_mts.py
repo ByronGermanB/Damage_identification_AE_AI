@@ -196,13 +196,13 @@ def plot_stress_hits(
             if use_cluster_mode and plot_data is not None
             else {"color": primary_color, "label": "hits"}
         )
-
         if plot_type == "line":
+            plot_kwargs["markers"] = False  # Disable markers for line plots
             sns.lineplot(
                 data=valid_points,
                 x=x,
                 y=y,
-                linewidth=2,
+                linewidth=1,
                 ax=ax,
                 **plot_kwargs,
             )
@@ -223,7 +223,7 @@ def plot_stress_hits(
             anomalies[y],
             color="r",
             marker="x",
-            linewidths=1.5,
+            linewidths=1.0,
             label="-1 (Noise)",
             zorder=5,
         )
