@@ -368,6 +368,7 @@ class Features:
         df_meta["time"] = df_meta["time"] - load_offset
         max_t = df_meta["time"].max()
         df_meta["time_norm"] = df_meta["time"] / max_t if max_t != 0 else 0.0
+        df_meta["hit_count"] = 1
 
         return pd.concat([df_features, df_meta], axis=1)
 
@@ -892,9 +893,9 @@ def train_test_set(
                 "energy",
                 "time_norm",
                 "counts",
+                "hit_count"
             ]
         ].copy()
-        hits["Count"] = 1
 
         return X_original, X_train, y_train, hits
 
