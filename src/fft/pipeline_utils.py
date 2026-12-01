@@ -36,10 +36,11 @@ def get_fft_paths(
     """Build standard dataset, trial, model, and figure paths for a config."""
     dataset_name = config["dataset_name"]
     trial_name = config["trial_name"]
+    model_name = config.get("model_selection", {}).get("output_model_name", "dbscan")
 
     dataset_dir = DATASETS_DIR / dataset_name / trial_name
-    models_dir = RESULTS_DIR / dataset_name / "models"
-    trial_results_dir = models_dir / "trials" / trial_name
+    models_dir = RESULTS_DIR / dataset_name / "models" / model_name
+    trial_results_dir = RESULTS_DIR / dataset_name / "models" / "trials" / trial_name
     trial_figures_dir = FIGURES_DIR / dataset_name / trial_name
     features_path = dataset_dir / "features.csv"
     force_data_path = dataset_dir / "force_data.csv"

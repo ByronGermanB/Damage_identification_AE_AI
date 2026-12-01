@@ -46,6 +46,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
     paths = get_fft_paths(config, create=True)
     trials_dir = paths["trial_results_dir"]
+    models_dir = paths["models_dir"]
 
     with timer.section("Load trial artifacts"):
         models_path = trials_dir / f"{model_type}_models.joblib"
@@ -78,10 +79,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
         data = pd.read_csv(data_path)
         data["label"] = selected_model.labels_
-
-        models_dir = paths["models_dir"] / output_model_name
-        models_dir.mkdir(parents=True, exist_ok=True)
-
         labeled_csv_path = models_dir / "data_labeled.csv"
         data.to_csv(labeled_csv_path, index=False)
         print(f'[INFO] Labeled dataset saved to: "{labeled_csv_path}"')
