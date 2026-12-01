@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 from joblib import load
-from mylib import load_config  # type: ignore
+from mylib import configure_plots, load_config  # type: ignore
 from mylib.utils.time_report import Profiler  # type: ignore
 
 from src.fft.pipeline_utils import (
@@ -20,6 +20,7 @@ from utils.unsupervised_functions import (
     plot_kmeans_per_k,
 )
 
+configure_plots()
 
 def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
     """Stage 4: Analyze unsupervised clustering grid-search results for a trial."""

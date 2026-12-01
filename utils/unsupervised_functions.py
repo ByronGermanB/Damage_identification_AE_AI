@@ -12,10 +12,8 @@ from matplotlib.ticker import FixedFormatter, FixedLocator
 from mylib import (  # type: ignore
     IMG_SIZE,
     MARKER_LIST,
-    configure_plots,
     get_active_palette,
     img_size_inches,
-    resolve_save_target,
     save_fig,
 )
 from sklearn.cluster import DBSCAN, KMeans
