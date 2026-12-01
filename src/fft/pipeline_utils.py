@@ -38,7 +38,8 @@ def get_fft_paths(
     trial_name = config["trial_name"]
 
     dataset_dir = DATASETS_DIR / dataset_name / trial_name
-    trial_results_dir = RESULTS_DIR / dataset_name / "models" / "trials" / trial_name
+    models_dir = RESULTS_DIR / dataset_name / "models"
+    trial_results_dir = models_dir / "trials" / trial_name
     trial_figures_dir = FIGURES_DIR / dataset_name / trial_name
     features_path = dataset_dir / "features.csv"
     force_data_path = dataset_dir / "force_data.csv"
@@ -47,7 +48,12 @@ def get_fft_paths(
     feature_selection_figures_dir = FIGURES_DIR / dataset_name / "feature_selection"
 
     if create:
-        for directory in (dataset_dir, trial_results_dir, trial_figures_dir):
+        for directory in (
+            dataset_dir,
+            trial_results_dir,
+            trial_figures_dir,
+            models_dir,
+        ):
             directory.mkdir(parents=True, exist_ok=True)
 
     return {
@@ -57,8 +63,9 @@ def get_fft_paths(
         "features_path": features_path,
         "force_data_path": force_data_path,
         "preprocessed_data_path": preprocessed_data_path,
-        "feature_selection_results_dir" : feature_selection_results_dir,
-        "feature_selection_figures_dir" : feature_selection_figures_dir,
+        "feature_selection_results_dir": feature_selection_results_dir,
+        "feature_selection_figures_dir": feature_selection_figures_dir,
+        "models_dir": models_dir,
     }
 
 
