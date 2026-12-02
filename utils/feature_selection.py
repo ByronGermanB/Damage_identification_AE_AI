@@ -19,7 +19,7 @@ META_OR_NON_FEATURE_COLS = {
     "label",
     "time",
     "time_norm",
-    "Count",
+    "cumulative_hit_count",
 }
 
 
