@@ -18,6 +18,7 @@ from utils.feature_selection import (
     save_pairwise_feature_plots,
     screen_univariate_modality,
 )
+from utils.fft_analysis import select_significant_indices
 
 
 def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
@@ -59,14 +60,26 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
     # 3. Pairwise feat_vs_feat scatter plots for visual inspection
     plot_cfg = sel_cfg["plots"]
-    if plot_cfg.get("save_pairwise_plots", True):
+    if plot_cfg.get("enabled", True):
         plot_cols = candidates
         figsize = plot_cfg.get("figsize", (90, 60))
+        img_format = plot_cfg.get("img_format", "png")
+        if plot_cfg.get("reduced_points", False):
+            selected_indices = select_significant_indices(
+                data=df,
+                label_column="test_id" if plot_cfg.get("labeled", False) else "label",
+                feature_columns=plot_cols,
+                max_points=plot_cfg.get("max_points", 200),
+            )
+            plot_data = df.loc[selected_indices].copy()
+        else:
+            plot_data = df.copy()
         save_pairwise_feature_plots(
-            df=df,
+            df=plot_data,
             features=plot_cols,
             out_dir=fig_dir / "feat_vs_feat",
             figsize=figsize,
+            fig_format=img_format
             )
 
     summary_payload = {

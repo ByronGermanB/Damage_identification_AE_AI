@@ -1,4 +1,3 @@
-from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -11,17 +10,13 @@ from src.fft.pipeline_utils import (
     get_fft_paths,
     parse_config_args,
 )
-from utils.fft_analysis import (
-    Features,
-    plot_feat_vs_feat,
-    resolve_feature_columns,
-    select_significant_indices,
-)
+from utils.fft_analysis import Features
 from utils.force_mts import force_data
 from utils.paths import PROJECT_ROOT
 from utils.segmentation import load_segmentation_params
 
 configure_plots(font="IBM Plex Sans")
+
 
 @disk_cache()
 def extract_campaign_features(
@@ -89,9 +84,7 @@ def extract_campaign_features(
     data["label"] = 0
 
     data_force = (
-        pd.concat(force_dfs, ignore_index=True)
-        if force_enabled and force_dfs
-        else None
+        pd.concat(force_dfs, ignore_index=True) if force_enabled and force_dfs else None
     )
     return data, data_force
 
@@ -113,7 +106,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
     )
     if segmentation_params is not None:
         print(f"[INFO] Sub-hit segmentation enabled: {segmentation_params}")
-    
+
     # 1st run: computes and caches to .cache/ ([CACHE MISS])
     # Subsequent runs: loads instantly from disk ([CACHE HIT]) while tweaking plots
     data, data_force = extract_campaign_features(
@@ -123,7 +116,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
         trai_limits=extraction_cfg.get("trai_limits", {}),
         force_cfg=extraction_cfg.get("force", {}),
         segmentation_params=segmentation_params,
-        sub_signal_offset_us=float(seg_cfg.get("sub_signal_offset_us", 0.0)), 
+        sub_signal_offset_us=float(seg_cfg.get("sub_signal_offset_us", 0.0)),
     )
 
     data.to_csv(paths["features_path"], index=False)
@@ -131,46 +124,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
     if data_force is not None:
         data_force.to_csv(paths["force_data_path"], index=False)
-
-    # Visualization block (runs fresh every time without re-extracting features)
-    plot_cfg = extraction_cfg["plots"]
-    if plot_cfg.get("enabled", False):
-        features_to_plot = plot_cfg.get("features_to_plot", [])
-        print("[INFO] Saving Feature vs Feature images...")
-
-        feat_vs_feat_dir = paths["trial_figures_dir"] / "feat_vs_feat"
-        feat_vs_feat_dir.mkdir(parents=True, exist_ok=True)
-
-        label_column = "test_id" if plot_cfg.get("labeled", False) else "label"
-        plot_data = data
-        resolved_features = resolve_feature_columns(plot_data, features_to_plot)
-
-        if plot_cfg.get("reduced_points", False):
-            selected_indices = select_significant_indices(
-                data=plot_data,
-                label_column=label_column,
-                feature_columns=resolved_features,
-                max_points=plot_cfg.get("max_points", 20),
-            )
-            plot_data = plot_data.loc[selected_indices].copy()
-
-        y = plot_data[label_column]
-        img_format = plot_cfg.get("img_format", "png")
-
-        for feature_x, feature_y in combinations(resolved_features, 2):
-            figure_path = feat_vs_feat_dir / f"{feature_x}_vs_{feature_y}.{img_format}"
-
-            plot_feat_vs_feat(
-                X=plot_data,
-                y=y,
-                feat_x=feature_x,
-                feat_y=feature_y,
-                fig_path=figure_path,
-                figsize=plot_cfg.get("figsize", (90, 60)),
-                save=True,
-            )
-
-        print("[DONE] Feature vs Feature images saved.")
 
 
 if __name__ == "__main__":
