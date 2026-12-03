@@ -96,8 +96,19 @@ def build_trial_configs(
         ext_params["counts"] = cnt
         ext_params["N_samp"] = n_samp
         ext_params["signal_offset"] = offset
-        # Keep legacy key in sync if a stage checks "offset"
-        ext_params["offset"] = offset
+
+        # Feature selection and training stages should use the same features for consistency
+        selected_features = list(feat_cols)
+
+        feat_sel_cfg = cfg.setdefault("feature_selection", {})
+        feat_sel_cfg["include_features"] = list(selected_features)
+
+        training_cfg = cfg.setdefault("training", {})
+        training_cfg["features"] = list(selected_features)
+
+        res_vis_cfg = cfg.setdefault("results_visualization", {})
+        res_plots_cfg = res_vis_cfg.setdefault("plots", {})
+        res_plots_cfg["features_to_plot"] = list(selected_features)
 
         training_cfg = cfg.setdefault("training", {})
         training_cfg["features"] = list(feat_cols)
