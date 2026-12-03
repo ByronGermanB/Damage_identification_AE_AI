@@ -73,6 +73,8 @@ META_OR_NON_FEATURE_COLS = {
     "time",
     "time_norm",
     "cumulative_hit_count",
+    "sub_len_samples",
+    "sub_duration_us",
 }
 
 
@@ -274,7 +276,10 @@ class Features:
                         )
                     ]
 
+                sub_trai = 1
                 for seg in segments:
+                    seg_len_samples = max(0, int(seg.end_idx - seg.start_idx))
+                    seg_duration_us = float(seg_len_samples * self.time_samp)
                     sub_amp = amp_mv[seg.start_idx : seg.end_idx]
                     if sub_amp.size == 0:
                         continue
@@ -315,15 +320,20 @@ class Features:
                             "amplitude": sub_amp_dbae,
                             "energy": float(hit.energy) * energy_ratio,
                             "counts": sub_counts,
+                            "sub_len_samples": seg_len_samples,
+                            "sub_duration_us": seg_duration_us,
                             "label": label,
                             "trai": trans,
-                            "sub_trai": int(seg.sub_trai),
-                            "hit_id": f"{trans}_{seg.sub_trai}",
+                            "sub_trai": sub_trai,
+                            "hit_id": f"{trans}_{sub_trai}",
                             "test_id": test_id,
                         }
                     )
-
+                    sub_trai += 1
             else:
+                full_len_samples = int(amp_mv.size)
+                full_duration_us = float(full_len_samples * self.time_samp)
+
                 feat_vec = self._extract_fft_vector(
                     waveform_mv=amp_mv,
                     offset_pts=self.signal_offset,
@@ -337,6 +347,8 @@ class Features:
                         "amplitude": 20.0 * (np.log10(float(hit.amplitude)) + 6.0),
                         "energy": float(hit.energy),
                         "counts": int(hit.counts),
+                        "sub_len_samples": full_len_samples,
+                        "sub_duration_us": full_duration_us,
                         "label": label,
                         "trai": trans,
                         "sub_trai": 1,
