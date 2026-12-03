@@ -96,7 +96,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                 print("[INFO] Computing t-SNE embedding...")
                 X_reduced = tsne(
                     X,
-                    paths["trial_figures_dir"] / f"t-SNE Visualization.{img_format}",
+                    paths["trial_figures_dir"] / f"t-SNE.{img_format}",
                     show=show_plots,
                     save=save_plots,
                 )

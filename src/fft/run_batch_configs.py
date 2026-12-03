@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ from mylib import load_config, parse_config_args, resolve_path  # type: ignore
 from src.fft.generate_trial_configs import generate_all_configs
 from src.fft.pipeline_utils import DEFAULT_BATCH_DIR, DEFAULT_CONFIG_PATH
 from src.fft.run_pipeline import run_pipeline
+from utils.paths import FIGURES_DIR
 
 # Set to True if clicking Run in VS Code should regenerate configs first
 REGENERATE_CONFIGS_FIRST: bool = False
@@ -38,6 +40,75 @@ def _add_extra_args(parser: argparse.ArgumentParser) -> None:
             "timestamped 'batch_configs_*' folder before running the batch."
         ),
     )
+
+
+def _find_trial_tsne_files(dataset_name: str, trial_name: str) -> list[Path]:
+    """Find t-SNE figure files for a trial under `FIGURES_DIR/<dataset_name>/trials/<trial_name>`."""
+    candidate_dirs = [
+        FIGURES_DIR / dataset_name / "trials" / trial_name,
+        FIGURES_DIR / dataset_name / trial_name,
+    ]
+    matches: list[Path] = []
+    for base_dir in candidate_dirs:
+        if not base_dir.exists():
+            continue
+        for ext in ("*.png", "*.jpg", "*.jpeg", "*.pdf", "*.svg"):
+            for path in base_dir.rglob(ext):
+                if "t-sne" in path.stem.lower() or "t-sne" in path.parent.name.lower():
+                    matches.append(path)
+        if matches:
+            break
+    return sorted(set(matches))
+
+
+def collect_tsne_figures(
+    config_paths: list[Path],
+    batch_dir: Path,
+    batch_cfg: dict[str, Any] | None = None,
+) -> list[Path]:
+    """
+    Copy t-SNE figures from each trial into
+    `figures/<dataset_name>/batchs/<batch_name>/tsne`.
+    """
+    batch_name = batch_dir.name
+    copied_files: list[Path] = []
+    dest_roots: set[Path] = set()
+
+    for cfg_path in config_paths:
+        if not cfg_path.exists():
+            continue
+        trial_cfg = load_config(cfg_path)
+        dataset_name = str(
+            trial_cfg.get("dataset_name") or (batch_cfg or {}).get("dataset_name") or ""
+        )
+        trial_name = str(trial_cfg.get("trial_name") or cfg_path.stem)
+        if not dataset_name:
+            continue
+
+        dest_dir = FIGURES_DIR / dataset_name / "batchs" / batch_name / "tsne"
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest_roots.add(dest_dir)
+
+        for src_fig in _find_trial_tsne_files(dataset_name, trial_name):
+            # Prefix with trial_name when needed so filenames stay distinct across trials
+            target_name = (
+                src_fig.name
+                if src_fig.name.startswith(trial_name)
+                else f"{trial_name}_{src_fig.name}"
+            )
+            dst_fig = dest_dir / target_name
+            shutil.copy2(src_fig, dst_fig)
+            copied_files.append(dst_fig)
+
+    if copied_files:
+        print(
+            f"[BATCH] Copied {len(copied_files)} t-SNE figure(s) to: "
+            f"{', '.join(str(p) for p in sorted(dest_roots))}"
+        )
+    else:
+        print("[BATCH] No t-SNE figures found to copy.")
+
+    return copied_files
 
 
 def run_batch(
@@ -88,6 +159,12 @@ def run_batch(
             print(f"[ERROR] Failed on '{cfg_path.name}': {exc}")
             failures.append((cfg_path, str(exc)))
 
+    collect_tsne_figures(
+        config_paths=config_paths,
+        batch_dir=resolved_dir,
+        batch_cfg=batch_cfg,
+    )
+
     print(
         f"\n[BATCH] Finished. Succeeded: {total - len(failures)}/{total}, Failed: {len(failures)}"
     )
@@ -114,7 +191,6 @@ if __name__ == "__main__":
             "Run batch FFT pipeline across trial configs generated from a base config. \n"
             "Pass '-c / --config' for the directory of the batch config (default: DEFAULT_BATCH_DIR),  "
             "if ``-r / --regenerate` is used, this should be the base config path instead). "
-           
         ),
         default_config=DEFAULT_BATCH_DIR,
         extra_args=_add_extra_args,
