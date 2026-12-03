@@ -12,15 +12,38 @@ from mylib import load_config, parse_config_args, save_config  # type: ignore
 from src.fft.pipeline_utils import DEFAULT_CONFIG_PATH
 
 # Parameter axes to explore
-THRESHOLDS: list[float] = [36, 45]
-COUNTS_LIMITS: list[int] = [5]
-N_SAMP_VALUES: list[int] = [512]
-SIGNAL_OFFSETS: list[int] = [40]
+THRESHOLDS: list[float] = [36, 45, 55]
+COUNTS_LIMITS: list[int] = [5, 10]
+N_SAMP_VALUES: list[int] = [512, 1024, 2048, 4096, 8192]
+SIGNAL_OFFSETS: list[int] = [0, 40]
 
 FEATURE_COMBINATIONS: dict[str, list[str]] = {
-    "spec_energy": ["w_peak_freq", "centroid_freq", "p_power_2", "p_power_6", "energy"],
-    # "centroid_bands": ["centroid_freq", "p_power_1", "p_power_4", "energy"],
-    # "core_spectral": ["w_peak_freq", "centroid_freq", "energy"],
+    "all": [
+        "w_peak_freq",
+        "centroid_freq",
+        "energy",
+        "p_power_1",
+        "p_power_2",
+        "p_power_3",
+        "p_power_4",
+        "p_power_5",
+        "p_power_6",
+    ],
+    "w_peak_powers": [
+        "w_peak_freq",
+        "p_power_1",
+        "p_power_2",
+        "p_power_3",
+        "p_power_4",
+        "p_power_5",
+        "p_power_6",
+    ],
+    "spec_energy": ["w_peak_freq", "centroid_freq", "p_power_1", "p_power_4", "energy"],
+    "centroid_bands": ["centroid_freq", "p_power_3", "p_power_4", "energy"],
+    "low_high_bands": ["centroid_freq", "p_power_1", "p_power_6", "energy"],
+    "core_spectral": ["w_peak_freq", "centroid_freq", "energy"],
+    "core_low": ["w_peak_freq", "p_power_1", "energy"],
+    "core_high": ["w_peak_freq", "p_power_4", "energy"],
 }
 
 
@@ -107,7 +130,7 @@ def generate_all_configs(
     effective_base = DEFAULT_CONFIG_PATH if base_config_arg is None else base_config_arg
 
     base_cfg, resolved_base_path = load_config(effective_base, return_path=True)
-    
+
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     if effective_base == DEFAULT_CONFIG_PATH:
         out_dir = resolved_base_path.parent / "batch_configs"
