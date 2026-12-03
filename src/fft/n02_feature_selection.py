@@ -62,7 +62,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
     plot_cfg = sel_cfg["plots"]
     if plot_cfg.get("enabled", True):
         plot_cols = candidates
-        figsize = plot_cfg.get("figsize", (90, 60))
         img_format = plot_cfg.get("img_format", "png")
         if plot_cfg.get("reduced_points", False):
             selected_indices = select_significant_indices(
@@ -78,7 +77,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
             df=plot_data,
             features=plot_cols,
             out_dir=fig_dir / "feat_vs_feat",
-            figsize=figsize,
             fig_format=img_format
             )
 
