@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,7 @@ from src.fft.run_pipeline import run_pipeline
 REGENERATE_CONFIGS_FIRST: bool = False
 
 
-def _add_stages_arg(parser: Any) -> None:
+def _add_extra_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-s",
         "--stages",
@@ -21,6 +22,13 @@ def _add_stages_arg(parser: Any) -> None:
         nargs="+",
         default=None,
         help="Optional stage numbers to run per config (overrides batch_config.json).",
+    )
+    parser.add_argument(
+        "-r",
+        "--regenerate",
+        action="store_true",
+        default=REGENERATE_CONFIGS_FIRST,
+        help="Regenerate trial configs into a new timestamped batch folder before running.",
     )
 
 
@@ -33,10 +41,15 @@ def run_batch(
     resolved_dir = resolve_path(DEFAULT_BATCH_DIR if config_dir is None else config_dir)
 
     if regenerate:
-        generate_all_configs(
-            base_config_arg=DEFAULT_CONFIG_PATH,
+        base_config_target = (
+            resolved_dir if resolved_dir.is_file() else DEFAULT_CONFIG_PATH
+        )
+        generated_paths = generate_all_configs(
+            base_config_arg=base_config_target,
             stages_to_run=stages,
         )
+        if generated_paths:
+            resolved_dir = generated_paths[0].parent
 
     batch_config_path = resolved_dir / "batch_config.json"
 
@@ -88,9 +101,13 @@ def main(
 
 
 if __name__ == "__main__":
-    cli_args = parse_config_args(
+    cli_args: Any = parse_config_args(
         description="Run batch FFT pipeline across trial configs in a batch folder.",
         default_config=DEFAULT_BATCH_DIR,
-        extra_args=_add_stages_arg,
+        extra_args=_add_extra_args,
     )
-    main(config_dir=cli_args.config, stages=cli_args.stages)
+    main(
+        config_dir=cli_args.config,
+        stages=cli_args.stages,
+        regenerate=cli_args.regenerate,
+    )
