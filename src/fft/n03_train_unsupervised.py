@@ -17,14 +17,10 @@ from src.fft.pipeline_utils import (
     get_fft_paths,
     parse_config_args,
 )
-
-# Functions for dataset splitting
-from utils.fft_analysis import train_test_set
-
-# Functions for DBSCAN model
 from utils.unsupervised_functions import (
     grid_search_dbscan,
     kmeans_per_k,
+    train_test_set,
     tsne,
 )
 
@@ -68,7 +64,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
     data_path = train_cfg.get("reuse_saved_data_path")
     if data_path is not None:
         DATA_PATH = resolve_path(data_path)
-        X_original, X_reduced, X, y, hits = load(DATA_PATH).values()
+        X_original, X_reduced, X, y = load(DATA_PATH).values()
         print(f'[INFO] Loaded preprocessed data from: "{data_path}"')
 
     else:
@@ -84,7 +80,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                 )
 
         # Separate features and labels
-        X_original, X, y, hits = train_test_set(
+        X_original, X, y = train_test_set(
             data,
             normalization=normalization_cfg.get("type", "log-std"),
             columns_to_transform=normalization_cfg.get(
@@ -115,7 +111,6 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                 "X_reduced": X_reduced,
                 "X": X,
                 "y": y,
-                "hits": hits,
             },
             data_saving_path,
         )

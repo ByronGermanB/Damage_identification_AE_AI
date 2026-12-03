@@ -36,7 +36,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
 
     # Import datasets
     data_path = paths["dataset_dir"] / "preprocessed_data.joblib"
-    X_original, X_reduced, X, _, _ = load(data_path).values()
+    X_original, X_reduced, X, _ = load(data_path).values()
     print(f'Preprocessed data loaded from: "{data_path}"')
 
     with timer.section("Load & summarize DBSCAN"):

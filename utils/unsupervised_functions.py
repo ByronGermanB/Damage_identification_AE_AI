@@ -24,20 +24,6 @@ from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, StandardSca
 
 from utils.feature_selection import get_candidate_features
 
-HITS_COLS = [
-    "test_id",
-    "trai",
-    "sub_trai",
-    "hit_id",
-    "cumulative_hit_count",
-    "label",
-    "time",
-    "amplitude",
-    "energy",
-    "time_norm",
-    "counts",
-]
-
 
 # Class for cluster plots
 @dataclass
@@ -222,8 +208,10 @@ def prepare_cluster_plot_data(
     cluster_order = list(pd.unique(valid_points["Labels"]))
     if len(cluster_order) == 1:
         label = cluster_order[0]
-        palette = [get_active_palette(label + 1)[-1]]  # Use last color for single cluster
-        markers = {label: marker_list[label]}      
+        palette = [
+            get_active_palette(label + 1)[-1]
+        ]  # Use last color for single cluster
+        markers = {label: marker_list[label]}
     else:
         palette = get_active_palette(len(cluster_order))
         markers = {
@@ -323,8 +311,6 @@ def train_test_set(
             raise KeyError(f"Requested features not found in DataFrame: {missing}")
 
     feature_cols = get_candidate_features(data, include=features)
-    # Guard against accidentally passing metadata/non-feature columns in `features`
-    # feature_cols = [c for c in feature_cols if c not in META_OR_NON_FEATURE_COLS]
     if not feature_cols:
         raise ValueError("No valid numeric non-constant feature columns found.")
 
@@ -370,10 +356,7 @@ def train_test_set(
             shuffle=True,
         )
 
-    available_hits_cols = [c for c in HITS_COLS if c in data.columns]
-    hits = data[available_hits_cols].copy()
-    hits["Count"] = 1
-    return X_original, X, y, hits
+    return X_original, X, y
 
 
 def plot_kmeans_per_k(

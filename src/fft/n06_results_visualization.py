@@ -151,7 +151,7 @@ def main(config_arg: str | Path | None = DEFAULT_CONFIG_PATH) -> None:
                     f"[WARN] Preprocessed t-SNE data not found at '{tsne_path}'; skipping tsne_clustering."
                 )
             else:
-                _, X_reduced, _, _, _ = load(tsne_path).values()
+                _, X_reduced, _, _ = load(tsne_path).values()
                 tsne_dir = fig_dir / "tsne_clustering"
                 tsne_dir.mkdir(parents=True, exist_ok=True)
                 figure_path = tsne_dir / f"t-SNE_Clustering.{img_format}"

@@ -9,18 +9,7 @@ import numpy as np
 import pandas as pd
 from mylib import img_size_inches, save_fig  # type: ignore
 
-from utils.fft_analysis import plot_feat_vs_feat
-
-META_OR_NON_FEATURE_COLS = {
-    "trai",
-    "sub_trai",
-    "hit_id",
-    "test_id",
-    "label",
-    "time",
-    "time_norm",
-    "cumulative_hit_count",
-}
+from utils.fft_analysis import META_OR_NON_FEATURE_COLS, plot_feat_vs_feat
 
 
 def get_candidate_features(

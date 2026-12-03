@@ -53,12 +53,9 @@ from sklearn.metrics import (
 from sklearn.model_selection import (
     RandomizedSearchCV,
     cross_val_predict,
-    train_test_split,
 )
 
 # Data processing and normalization
-from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, StandardScaler
-
 from utils.segmentation import SubHitSegment, segment_merged_hits
 
 configure_plots(font="IBM Plex Sans")
@@ -66,6 +63,17 @@ configure_plots(font="IBM Plex Sans")
 # =============================================================================
 # Feature extraction
 # =============================================================================
+
+META_OR_NON_FEATURE_COLS = {
+    "trai",
+    "sub_trai",
+    "hit_id",
+    "test_id",
+    "label",
+    "time",
+    "time_norm",
+    "cumulative_hit_count",
+}
 
 
 class Features:
@@ -768,136 +776,6 @@ def plot_segmentation(
     plt.close(fig)
 
     return axs
-
-
-def train_test_set(
-    data,
-    normalization=None,
-    columns_to_transform=None,
-    features=None,
-    split=True,
-    test_size=0.2,
-):
-    """
-    Parameters
-    ----------
-    data : DataFrame
-        DataFrame containing features, classes, and trais.
-    normalization : str, optional
-        Normalization for the features.
-        'log': logarithmic.
-        'std': standard.
-        'min_max': min-max.
-        'log-std': Logarithmic on columns_to_transform and standard on all. The default is None.
-    columns_to_transform : list, optional
-        List of columns for transformation.
-        If not set, the entire DataFrame is transformed. The default is None.
-    split : boolean, optional
-        True: To split into train and test sets. The default is True.
-    test_size : float, optional
-        Percentage of the test set. The default is 0.2.
-
-    Returns
-    -------
-    X_train : DataFrame
-        Features for training.
-    X_test : DataFrame
-        Features for evaluation.
-    y_train : Series
-        Classes for training.
-    y_test : Series
-        Classes for evaluation.
-
-    If split=False, only X_original, X_train, y_train, and hits
-    (DataFrame for cumulative hits plot) are returned.
-    """
-    # Separate features from classes
-    X = data.drop(
-        [
-            "label",
-            "trai",
-            "time",
-            "test_id",
-        ],
-        axis=1,
-    )  # Remove class and trais columns (also remove counts and time_norm)
-
-    if features:
-        X = X[features]
-
-    y = data["label"].copy()  # Create a copy of the class column
-
-    X_original = X.copy()
-
-    # Feature names
-    feature_names = X.columns.tolist()
-
-    # If columns to transform are not defined, select all
-    if columns_to_transform is None:
-        columns_to_transform = feature_names
-
-    # Normalization options
-    if normalization == "log":
-        log_transformer = FunctionTransformer(np.log)
-        X[columns_to_transform] = log_transformer.transform(
-            X[columns_to_transform]
-        )  # Apply logarithm to features
-
-    if normalization == "std":
-        standardize = StandardScaler()
-        X[columns_to_transform] = standardize.fit_transform(
-            X[columns_to_transform]
-        )  # Apply standardization to features
-
-    if normalization == "min_max":
-        min_max = MinMaxScaler()
-        X[columns_to_transform] = min_max.fit_transform(
-            X[columns_to_transform]
-        )  # Apply min-max scaling to features
-
-    if normalization == "log-std":
-        log_transformer = FunctionTransformer(np.log)
-        X[columns_to_transform] = log_transformer.transform(
-            X[columns_to_transform]
-        )  # Apply logarithm to features
-        standardize = StandardScaler()
-        X = standardize.fit_transform(X)  # Apply standardization to features
-
-    # The DataFrame returned by the function depends on whether it is split or not
-    if split:
-        # Split the dataset into training and testing sets
-        X_train, X_test, y_train, y_test = train_test_split(
-            X,
-            y,
-            test_size=test_size,
-            stratify=data["label"],
-            random_state=0,
-            shuffle=True,
-        )
-
-        # The function returns 4 DataFrames
-        return X_train, X_test, y_train, y_test
-
-    else:
-        X_train = X
-        y_train = y
-
-        # DataFrame for cumulative hits
-        hits = data[
-            [
-                "test_id",
-                "trai",
-                "label",
-                "time",
-                "amplitude",
-                "energy",
-                "time_norm",
-                "counts",
-                "hit_count",
-            ]
-        ].copy()
-
-        return X_original, X_train, y_train, hits
 
 
 def backward_elimination(X_train, y_train):
