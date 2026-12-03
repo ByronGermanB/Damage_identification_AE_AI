@@ -122,14 +122,18 @@ def build_trial_configs(
     return generated
 
 
-def _add_stages_arg(parser: argparse.ArgumentParser) -> None:
+def _add_extra_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-s",
         "--stages",
         type=int,
         nargs="+",
         default=None,
-        help="Optional stage numbers to record in batch_config.json (e.g. --stages 1 3 4 5 6).",
+        help=(
+            "Space-separated stage integers to record in batch_config.json "
+            "(e.g. '--stages 1 3 4 5 6'; do NOT use brackets or commas like '[1, 2, 3]'). "
+            "Default: all stages [1, 2, 3, 4, 5, 6]."
+        ),
     )
 
 
@@ -185,8 +189,12 @@ def main(
 
 if __name__ == "__main__":
     cli_args = parse_config_args(
-        description="Generate FFT trial configuration files from a base config.",
+        description=(
+            "Generate FFT trial configuration files from a base config. "
+            "Pass '-c / --config' for the base config path (default: DEFAULT_CONFIG_PATH) "
+            "and '-s / --stages' as space-separated integers (e.g. '--stages 1 3 4 5 6')."
+        ),
         default_config=DEFAULT_CONFIG_PATH,
-        extra_args=_add_stages_arg,
+        extra_args=_add_extra_args,
     )
     main(config_arg=cli_args.config, stages_to_run=cli_args.stages)

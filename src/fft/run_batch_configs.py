@@ -21,14 +21,22 @@ def _add_extra_args(parser: argparse.ArgumentParser) -> None:
         type=int,
         nargs="+",
         default=None,
-        help="Optional stage numbers to run per config (overrides batch_config.json).",
+        help=(
+            "Space-separated stage integers to run per trial config "
+            "(e.g. '--stages 1 3 4 5 6'; do NOT use brackets or commas like '[1, 2, 3]'). "
+            "Overrides 'stages' in batch_config.json when provided."
+        ),
     )
     parser.add_argument(
         "-r",
         "--regenerate",
         action="store_true",
         default=REGENERATE_CONFIGS_FIRST,
-        help="Regenerate trial configs into a new timestamped batch folder before running.",
+        help=(
+            "Flag (no value needed): regenerate trial configs from the base config "
+            "('-c / --config', or DEFAULT_CONFIG_PATH if omitted) into a new "
+            "timestamped 'batch_configs_*' folder before running the batch."
+        ),
     )
 
 
@@ -102,7 +110,12 @@ def main(
 
 if __name__ == "__main__":
     cli_args: Any = parse_config_args(
-        description="Run batch FFT pipeline across trial configs in a batch folder.",
+        description=(
+            "Run batch FFT pipeline across trial configs generated from a base config. \n"
+            "Pass '-c / --config' for the directory of the batch config (default: DEFAULT_BATCH_DIR),  "
+            "if ``-r / --regenerate` is used, this should be the base config path instead). "
+           
+        ),
         default_config=DEFAULT_BATCH_DIR,
         extra_args=_add_extra_args,
     )
